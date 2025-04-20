@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:admin_app/core/constants/colors.dart';
-import 'semester_card.dart';
-import '../../../core/models/semester_model.dart';
-import 'configure_layout.dart';
+import '../presentation/semester_card.dart';
+import '../../../../core/models/semester_model.dart';
+import '../presentation/configure_layout.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -109,10 +109,15 @@ class _DashboardPageState extends State<DashboardPage> {
                   sections: data.sections,
                   courses: data.courses,
                   isConfigured: data.isConfigured,
-                  onConfigureTap: () => _showConfiguration(
-                    data.semester,
-                    'Semester ${data.semester}',
-                  ),
+                  // onConfigureTap: () => _showConfiguration(
+                  //   data.semester,
+                  //   'Semester ${data.semester}',
+                  // ),
+                  // Making only semester 7 card to work. if you want to make all cards work, uncomment the above line and comment the below one.
+                  onConfigureTap: data.semester == 7
+                      ? () => _showConfiguration(
+                          data.semester, 'Semester ${data.semester}')
+                      : () {}, // Non-functional tap for other semesters
                   onViewTimetableTap: () {},
                 );
               },

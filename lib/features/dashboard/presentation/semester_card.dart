@@ -41,7 +41,11 @@ class SemesterCard extends StatelessWidget {
         : (isOdd ? oddBorderColor : evenBorderColor);
     final Color backgroundColor = isOdd ? oddBackground : evenBackground;
     // Use the border color if not configured, otherwise the "configuredColor"
-    final Color buttonColor = isConfigured ? configuredColor : oddBorderColor;
+    // final Color buttonColor = isConfigured ? configuredColor : oddBorderColor;
+    // Making only semester 7 card to work. if you want to make all cards work, uncomment the above line and comment the below one.
+    final Color buttonColor = isConfigured
+        ? configuredColor
+        : (semester == 7 ? oddBorderColor : Color.fromARGB(255, 172, 190, 209));
 
     // Text colors
     const Color titleColor = Color(0xFF2D3B48);
@@ -74,7 +78,7 @@ class SemesterCard extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha:  0.07),
+            color: Colors.black.withValues(alpha: 0.07),
             blurRadius: 4,
             offset: const Offset(0, 1),
           ),
@@ -151,27 +155,36 @@ class SemesterCard extends StatelessWidget {
               child: Material(
                 color: buttonColor,
                 borderRadius: BorderRadius.circular(4),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(4),
-                  onTap: isConfigured ? onViewTimetableTap : onConfigureTap,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        buttonIcon,
-                        size: 18,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        buttonLabel,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
+                child: MouseRegion(
+                  cursor: semester == 7
+                      ? SystemMouseCursors.click
+                      : SystemMouseCursors.basic,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(4),
+                    // onTap: isConfigured ? onViewTimetableTap : onConfigureTap,
+                    // Making only semester 7 card to work. if you want to make all cards work, uncomment the above line and comment the below one.
+                    onTap: isConfigured
+                        ? onViewTimetableTap
+                        : (semester == 7 ? onConfigureTap : null),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          buttonIcon,
+                          size: 18,
                           color: Colors.white,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        Text(
+                          buttonLabel,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
