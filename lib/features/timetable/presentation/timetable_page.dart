@@ -1,0 +1,323 @@
+import 'package:flutter/material.dart';
+import 'package:printing/printing.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import '../../../core/models/timetable_model.dart';
+import 'timetable_display.dart';
+
+class TimetablePage extends StatefulWidget {
+  final int semesterId;
+  final int numberOfSections;
+  final String selectedSection;
+  final TimetableModel timetable;
+  final VoidCallback onBack;
+
+  const TimetablePage({
+    super.key,
+    required this.semesterId,
+    required this.numberOfSections,
+    required this.selectedSection,
+    required this.timetable,
+    required this.onBack,
+  });
+
+  @override
+  State<TimetablePage> createState() => _TimetablePageState();
+}
+
+class _TimetablePageState extends State<TimetablePage> {
+  late String _currentSection;
+  List<List<String>> timetableData = [];
+  List<List<String>> teacherData = [];
+
+  final List<String> _days = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday"
+  ];
+
+  final List<String> _timeSlots = [
+    "8:30-9:30",
+    "9:30-10:30",
+    "11:00-12:00",
+    "12:00-1:00",
+    "2:00-3:00",
+    "3:00-4:00",
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _currentSection = widget.selectedSection;
+    _populateData(_currentSection);
+  }
+
+  void _populateData(String section) {
+    timetableData = List.generate(
+        _timeSlots.length, (_) => List.generate(_days.length, (_) => ""));
+    teacherData = List.generate(
+        _timeSlots.length, (_) => List.generate(_days.length, (_) => ""));
+
+    final timetable = widget.timetable.timetable;
+
+    for (int col = 0; col < _days.length; col++) {
+      for (int row = 0; row < _timeSlots.length; row++) {
+        final day = _days[col];
+        final time = _timeSlots[row];
+        final slot = timetable[section]?[day]?[time];
+
+        if (slot != null) {
+          final course = slot.course.trim();
+          final teacher = slot.teacher.trim();
+
+          timetableData[row][col] = course == "None" ? "Free" : course;
+          teacherData[row][col] = teacher;
+        } else {
+          timetableData[row][col] = "Free";
+          teacherData[row][col] = "";
+          debugPrint("No slot found for $section on $day at $time");
+        }
+      }
+    }
+  }
+
+  void _changeSection(String section) {
+    setState(() {
+      _currentSection = section;
+      _populateData(section);
+    });
+  }
+
+  List<Widget> _buildSectionButtons() {
+    return List.generate(widget.numberOfSections, (index) {
+      String section = 'Section ${String.fromCharCode(65 + index)}';
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: _buildSectionButton(section, _currentSection == section),
+      );
+    });
+  }
+
+  Widget _buildSectionButton(String section, bool isSelected) {
+    return ElevatedButton(
+      onPressed: () => _changeSection(section),
+      style: ElevatedButton.styleFrom(
+        elevation: 0,
+        backgroundColor:
+            isSelected ? const Color(0xFF3F51B5) : Colors.grey[200],
+        foregroundColor: isSelected ? Colors.white : Colors.black87,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(5),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        shadowColor: Colors.transparent,
+      ),
+      child: Text(section),
+    );
+  }
+
+  Widget _buildActionButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    return ElevatedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 16),
+      label: Text(label),
+      style: ElevatedButton.styleFrom(
+        elevation: 0,
+        backgroundColor: Colors.grey[200],
+        foregroundColor: Colors.black87,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(5),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shadowColor: Colors.transparent,
+      ),
+    );
+  }
+
+  Future<void> _printTimetable() async {
+    final pdf = pw.Document();
+
+    for (int i = 0; i < widget.numberOfSections; i++) {
+      final sectionName = 'Section ${String.fromCharCode(65 + i)}';
+      _populateData(sectionName);
+
+      pdf.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4.landscape,
+          build: (pw.Context context) => pw.Padding(
+            padding: const pw.EdgeInsets.all(24),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  'Semester ${widget.semesterId} - $sectionName Timetable',
+                  style: pw.TextStyle(
+                    fontSize: 20,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                pw.SizedBox(height: 16),
+                pw.Table(
+                  border:
+                      pw.TableBorder.all(color: PdfColors.grey600, width: 0.5),
+                  columnWidths: {
+                    0: const pw.FixedColumnWidth(80),
+                    for (int i = 1; i <= _days.length; i++)
+                      i: const pw.FlexColumnWidth(),
+                  },
+                  defaultVerticalAlignment:
+                      pw.TableCellVerticalAlignment.middle,
+                  children: [
+                    // Header row
+                    pw.TableRow(
+                      decoration:
+                          const pw.BoxDecoration(color: PdfColors.grey300),
+                      children: [
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.all(6),
+                          child: pw.Center(
+                              child: pw.Text('Time Slot',
+                                  style: pw.TextStyle(
+                                      fontWeight: pw.FontWeight.bold))),
+                        ),
+                        ..._days.map((day) => pw.Padding(
+                              padding: const pw.EdgeInsets.all(6),
+                              child: pw.Center(
+                                  child: pw.Text(day,
+                                      style: pw.TextStyle(
+                                          fontWeight: pw.FontWeight.bold))),
+                            )),
+                      ],
+                    ),
+                    // Data rows
+                    for (int row = 0; row < _timeSlots.length; row++)
+                      pw.TableRow(
+                        children: [
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.all(6),
+                            child: pw.Center(
+                                child: pw.Text(_timeSlots[row],
+                                    style: const pw.TextStyle(fontSize: 10))),
+                          ),
+                          ...List.generate(_days.length, (col) {
+                            final course = timetableData[row][col];
+                            final teacher = teacherData[row][col];
+                            return pw.Padding(
+                              padding: const pw.EdgeInsets.all(6),
+                              child: pw.Center(
+                                child: pw.Text(
+                                  teacher.isNotEmpty
+                                      ? '$course\n$teacher'
+                                      : course,
+                                  style: const pw.TextStyle(fontSize: 9),
+                                  textAlign: pw.TextAlign.center,
+                                ),
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    await Printing.layoutPdf(
+      onLayout: (PdfPageFormat format) async => pdf.save(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.grey[50],
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Semester ${widget.semesterId} Timetable',
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
+            Text(
+              'View and manage timetables for all sections',
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey[600],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: _buildSectionButtons(),
+                  ),
+                ),
+                Row(
+                  children: [
+                    _buildActionButton(
+                      icon: Icons.refresh,
+                      label: 'Regenerate',
+                      onPressed: widget.onBack,
+                    ),
+                    const SizedBox(width: 8),
+                    _buildActionButton(
+                      icon: Icons.print,
+                      label: 'Print',
+                      onPressed: _printTimetable,
+                    ),
+                    const SizedBox(width: 8),
+                    _buildActionButton(
+                      icon: Icons.arrow_back_outlined,
+                      label: 'Return',
+                      onPressed: widget.onBack,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: TimetableDisplay(
+                section: _currentSection,
+                timetableData: timetableData,
+                teacherData: teacherData,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _buildActionButton(
+                icon: Icons.check_circle_outline,
+                label: 'Submit',
+                onPressed: () {
+                  // Add submission logic here
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Submitted successfully!')),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
