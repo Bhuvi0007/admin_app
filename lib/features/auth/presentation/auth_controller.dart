@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 class AuthController extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
+  bool _isAuthenticated = false;
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+  bool get isAuthenticated => _isAuthenticated;
 
   Future<void> login(String username, String password) async {
     _isLoading = true;
@@ -22,9 +24,15 @@ class AuthController extends ChangeNotifier {
       _errorMessage = 'Invalid credentials';
     } else {
       _errorMessage = null;
+      _isAuthenticated = true;
     }
 
     _isLoading = false;
+    notifyListeners();
+  }
+
+  void logout() {
+    _isAuthenticated = false;
     notifyListeners();
   }
 
