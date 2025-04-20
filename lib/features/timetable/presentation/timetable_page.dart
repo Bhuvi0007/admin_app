@@ -3,6 +3,7 @@ import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../core/models/timetable_model.dart';
+import '../regeneration/regeneration.dart';
 import 'timetable_display.dart';
 
 class TimetablePage extends StatefulWidget {
@@ -238,6 +239,29 @@ class _TimetablePageState extends State<TimetablePage> {
     );
   }
 
+  Future<void> _regenerateTimetable() async {
+  try {
+    final newJson =
+        await RegenerationService.regenerateTimetable(widget.semesterId);
+    final newModel = TimetableModel.fromJson({'timetable': newJson});
+
+    setState(() {
+      widget.timetable.timetable.clear();
+      widget.timetable.timetable.addAll(newModel.timetable);
+      _populateData(_currentSection);
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Timetable regenerated successfully!')),
+    );
+  } catch (e) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Failed to regenerate timetable: $e')),
+    );
+  }
+}
+
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -275,7 +299,7 @@ class _TimetablePageState extends State<TimetablePage> {
                     _buildActionButton(
                       icon: Icons.refresh,
                       label: 'Regenerate',
-                      onPressed: widget.onBack,
+                      onPressed: _regenerateTimetable,
                     ),
                     const SizedBox(width: 8),
                     _buildActionButton(
