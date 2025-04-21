@@ -3,10 +3,14 @@ import 'package:provider/provider.dart';
 import '../../../../core/constants/colors.dart';
 import '../../../../core/constants/routes.dart';
 import 'auth_controller.dart';
+// import 'package:firedart/firedart.dart';
 
 class LoginPage extends StatelessWidget {
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  //Changes
+  // final CollectionReference groceryCollection =
+  //     Firestore.instance.collection('Teachers');
 
   LoginPage({super.key});
 
@@ -30,6 +34,13 @@ class LoginPage extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
+                  // ElevatedButton(
+                  //   child: Text("Grocery"),
+                  //   onPressed: () async {
+                  //     final groceries = await groceryCollection.get();
+                  //     print(groceries);
+                  //   },
+                  // ),
                   Container(
                     padding: const EdgeInsets.all(15),
                     decoration: const BoxDecoration(
