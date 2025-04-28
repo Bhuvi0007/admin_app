@@ -1,3 +1,4 @@
+import 'package:firedart/firedart.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
@@ -239,28 +240,72 @@ class _TimetablePageState extends State<TimetablePage> {
     );
   }
 
-  Future<void> _regenerateTimetable() async {
-  try {
-    final newJson =
-        await RegenerationService.regenerateTimetable(widget.semesterId);
-    final newModel = TimetableModel.fromJson({'timetable': newJson});
+  Future<void> _saveToFirestore() async {
+    try {
+      final timetableCollection =
+          Firestore.instance.collection('Original_TimeTable');
 
-    setState(() {
-      widget.timetable.timetable.clear();
-      widget.timetable.timetable.addAll(newModel.timetable);
-      _populateData(_currentSection);
-    });
+      // Create document structure
+      final firestoreData = {
+        'semester': widget.semesterId,
+        'section': _currentSection,
+        'lastUpdated': DateTime.now().toIso8601String(),
+        'schedule': {
+          for (int i = 0; i < _timeSlots.length; i++)
+            _timeSlots[i]: {
+              for (int j = 0; j < _days.length; j++)
+                _days[j]: {
+                  'course': timetableData[i][j],
+                  'teacher': teacherData[i][j],
+                }
+            }
+        }
+      };
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Timetable regenerated successfully!')),
-    );
-  } catch (e) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Failed to regenerate timetable: $e')),
-    );
+      // Save to Firestore
+      await timetableCollection.add(firestoreData);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Timetable saved to database'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error saving timetable: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
-}
 
+  Future<void> _regenerateTimetable() async {
+    try {
+      final newJson =
+          await RegenerationService.regenerateTimetable(widget.semesterId);
+      final newModel = TimetableModel.fromJson({'timetable': newJson});
+
+      setState(() {
+        widget.timetable.timetable.clear();
+        widget.timetable.timetable.addAll(newModel.timetable);
+        _populateData(_currentSection);
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Timetable regenerated successfully!')),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to regenerate timetable: $e')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -331,11 +376,19 @@ class _TimetablePageState extends State<TimetablePage> {
               child: _buildActionButton(
                 icon: Icons.check_circle_outline,
                 label: 'Submit',
-                onPressed: () {
-                  // Add submission logic here
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Submitted successfully!')),
-                  );
+                onPressed: () async {
+                  try {
+                    await _saveToFirestore();
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Error: $e'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  }
                 },
               ),
             ),

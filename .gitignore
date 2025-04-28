@@ -5,6 +5,57 @@
 .packages
 .pub-cache/
 .pub/
+/build/
+*.lock
+*.iml
+
+# IDE specific
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Platform specific
+## Android
+/android/app/debug
+/android/app/profile
+/android/app/release
+/android/gradle/
+/android/.gradle
+/android/local.properties
+/android/**/GeneratedPluginRegistrant.*
+
+## iOS
+/ios/Flutter/.last_build_id
+/ios/Flutter/Debug.xcconfig
+/ios/Flutter/Release.xcconfig
+/ios/.symlinks/
+/ios/Pods/
+/ios/Runner.xcworkspace
+
+## Windows
+/windows/flutter/
+/windows/ephemeral/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Generated files
+*.pyc
+*.swp
+.DS_Store
+.history/
+node_modules/
+
+# Flutter/Dart specific
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
 build/
 *.lock
 *.iml
