@@ -5,8 +5,8 @@ import 'package:admin_app/core/constants/routes.dart';
 import 'package:admin_app/features/auth/presentation/auth_controller.dart';
 import 'package:firedart/firedart.dart';
 
-const apikey = "AIzaSyBagj_WiFdk_GyooTd2_0FHys9QHll2R5g";
-const projectId = "statefulapp-fca83";
+const apikey = "AIzaSyA6d9ebze3XHM7xBKbUYbmUz-5Q0OBUoO8";
+const projectId = "majorproject-c662e";
 void main() {
   Firestore.initialize(projectId);
   runApp(
