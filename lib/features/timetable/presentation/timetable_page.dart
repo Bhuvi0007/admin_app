@@ -245,35 +245,79 @@ class _TimetablePageState extends State<TimetablePage> {
       final timetableCollection =
           Firestore.instance.collection('Original_TimeTable');
 
-      // Create document structure
+      // Check if document exists for this semester
+      final existingDocs = await timetableCollection
+          .where('semester', isEqualTo: widget.semesterId)
+          .get();
+
+      // Create sections data structure
+      Map<String, dynamic> sectionsData = {};
+
+      // Iterate through all sections and populate their data
+      for (int i = 0; i < widget.numberOfSections; i++) {
+        String sectionName = 'Section ${String.fromCharCode(65 + i)}';
+
+        // Save current state
+        String previousSection = _currentSection;
+
+        // Switch to this section and populate its data
+        _populateData(sectionName);
+
+        // Add this section's data to the map
+        String sectionKey = sectionName.replaceAll(' ', '_');
+        sectionsData[sectionKey] = {
+          'schedule': {
+            for (int row = 0; row < _timeSlots.length; row++)
+              _timeSlots[row]: {
+                for (int col = 0; col < _days.length; col++)
+                  _days[col]: {
+                    'course': timetableData[row][col],
+                    'teacher': teacherData[row][col],
+                  }
+              }
+          }
+        };
+
+        // Restore previous section state
+        _populateData(previousSection);
+      }
+
+      // Create full document structure
       final firestoreData = {
         'semester': widget.semesterId,
-        'section': _currentSection,
         'lastUpdated': DateTime.now().toIso8601String(),
-        'schedule': {
-          for (int i = 0; i < _timeSlots.length; i++)
-            _timeSlots[i]: {
-              for (int j = 0; j < _days.length; j++)
-                _days[j]: {
-                  'course': timetableData[i][j],
-                  'teacher': teacherData[i][j],
-                }
-            }
-        }
+        'numberOfSections': widget.numberOfSections,
+        'sections': sectionsData
       };
 
-      // Save to Firestore
-      await timetableCollection.add(firestoreData);
+      if (existingDocs.isEmpty) {
+        // No document exists, create new one
+        await timetableCollection.add(firestoreData);
+        debugPrint(
+            'Created new document for semester ${widget.semesterId} with ${widget.numberOfSections} sections');
+      } else {
+        // Update existing document
+        final docId = existingDocs.first.id;
+        await timetableCollection.document(docId).update({
+          'lastUpdated': DateTime.now().toIso8601String(),
+          'numberOfSections': widget.numberOfSections,
+          'sections': sectionsData
+        });
+        debugPrint(
+            'Updated existing document for semester ${widget.semesterId} with ${widget.numberOfSections} sections');
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Timetable saved to database'),
+          SnackBar(
+            content:
+                Text('Timetable saved for ${widget.numberOfSections} sections'),
             backgroundColor: Colors.green,
           ),
         );
       }
     } catch (e) {
+      debugPrint('Error saving timetable: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
