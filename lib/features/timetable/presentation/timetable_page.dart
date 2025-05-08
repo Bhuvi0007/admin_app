@@ -251,45 +251,59 @@ class _TimetablePageState extends State<TimetablePage> {
       // Create a map to store teacher assignments
       Map<String, List<Map<String, dynamic>>> teacherAssignments = {};
 
-      // Go through timetable data to collect assignments
-      for (String day in _days) {
-        for (int row = 0; row < _timeSlots.length; row++) {
-          final int dayIndex = _days.indexOf(day);
-          final String course = timetableData[row][dayIndex];
-          final String teacher = teacherData[row][dayIndex];
+      // Save current section state
+      String previousSection = _currentSection;
 
-          if (teacher.isNotEmpty && course != "Free") {
-            if (!teacherAssignments.containsKey(teacher)) {
-              teacherAssignments[teacher] = [];
-            }
+      // Iterate through all sections
+      for (int i = 0; i < widget.numberOfSections; i++) {
+        String section = 'Section ${String.fromCharCode(65 + i)}';
 
-            // Check if subject already exists in assignments
-            bool subjectExists = teacherAssignments[teacher]!.any(
-                (assignment) =>
-                    assignment['subject'] == course &&
-                    assignment['semester'] == widget.semesterId);
+        // Switch to this section and populate its data
+        _populateData(section);
 
-            if (!subjectExists) {
-              // Add new assignment
-              teacherAssignments[teacher]!.add({
-                'subject': course,
-                'sections': [_currentSection],
-                'semester': widget.semesterId,
-              });
-            } else {
-              // Update existing assignment by adding section if not already present
-              var assignment = teacherAssignments[teacher]!.firstWhere(
+        // Go through timetable data to collect assignments
+        for (String day in _days) {
+          for (int row = 0; row < _timeSlots.length; row++) {
+            final int dayIndex = _days.indexOf(day);
+            final String course = timetableData[row][dayIndex];
+            final String teacher = teacherData[row][dayIndex];
+
+            if (teacher.isNotEmpty && course != "Free") {
+              if (!teacherAssignments.containsKey(teacher)) {
+                teacherAssignments[teacher] = [];
+              }
+
+              // Check if subject already exists in assignments
+              bool subjectExists = teacherAssignments[teacher]!.any(
                   (assignment) =>
                       assignment['subject'] == course &&
                       assignment['semester'] == widget.semesterId);
 
-              if (!assignment['sections'].contains(_currentSection)) {
-                assignment['sections'].add(_currentSection);
+              if (!subjectExists) {
+                // Add new assignment
+                teacherAssignments[teacher]!.add({
+                  'subject': course,
+                  'sections': [section],
+                  'semester': widget.semesterId,
+                });
+              } else {
+                // Update existing assignment by adding section if not already present
+                var assignment = teacherAssignments[teacher]!.firstWhere(
+                    (assignment) =>
+                        assignment['subject'] == course &&
+                        assignment['semester'] == widget.semesterId);
+
+                if (!assignment['sections'].contains(section)) {
+                  assignment['sections'].add(section);
+                }
               }
             }
           }
         }
       }
+
+      // Restore original section state
+      _populateData(previousSection);
 
       // Update teacher documents in Firestore
       final teacherDocs = await teachersCollection.get();
