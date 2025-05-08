@@ -244,9 +244,14 @@ class _TimetablePageState extends State<TimetablePage> {
     try {
       final timetableCollection =
           Firestore.instance.collection('Original_TimeTable');
+      final modifiedCollection =
+          Firestore.instance.collection('Modified_TimeTable');
 
       // Check if document exists for this semester
-      final existingDocs = await timetableCollection
+      final existingOriginalDocs = await timetableCollection
+          .where('semester', isEqualTo: widget.semesterId)
+          .get();
+      final existingModifiedDocs = await modifiedCollection
           .where('semester', isEqualTo: widget.semesterId)
           .get();
 
@@ -272,42 +277,58 @@ class _TimetablePageState extends State<TimetablePage> {
         dayData[day.toLowerCase()] = timeSlotData;
       }
 
-      if (existingDocs.isEmpty) {
-        // Create new document with subcollections
+      // Save to Original_TimeTable
+      if (existingOriginalDocs.isEmpty) {
         final docRef = await timetableCollection.add(firestoreData);
-        final docId = docRef.id;
-
-        // Add subcollections for each day
         for (var entry in dayData.entries) {
           final dayCollection = Firestore.instance
-              .collection('Original_TimeTable/$docId/${entry.key}');
+              .collection('Original_TimeTable/${docRef.id}/${entry.key}');
           await dayCollection.add(entry.value);
         }
-
-        debugPrint('Created new timetable document with subcollections');
       } else {
-        // Update existing document
-        final docId = existingDocs.first.id;
-
-        // Update main document
+        final docId = existingOriginalDocs.first.id;
         await Firestore.instance
             .document('Original_TimeTable/$docId')
             .update(firestoreData);
 
-        // Update subcollections
         for (var entry in dayData.entries) {
           final dayCollection = Firestore.instance
               .collection('Original_TimeTable/$docId/${entry.key}');
 
-          // Delete existing documents
           final existingDayDocs = await dayCollection.get();
           for (var doc in existingDayDocs) {
             await Firestore.instance
                 .document('Original_TimeTable/$docId/${entry.key}/${doc.id}')
                 .delete();
           }
+          await dayCollection.add(entry.value);
+        }
+      }
 
-          // Add new document
+      // Save to Modified_TimeTable
+      if (existingModifiedDocs.isEmpty) {
+        final docRef = await modifiedCollection.add(firestoreData);
+        for (var entry in dayData.entries) {
+          final dayCollection = Firestore.instance
+              .collection('Modified_TimeTable/${docRef.id}/${entry.key}');
+          await dayCollection.add(entry.value);
+        }
+      } else {
+        final docId = existingModifiedDocs.first.id;
+        await Firestore.instance
+            .document('Modified_TimeTable/$docId')
+            .update(firestoreData);
+
+        for (var entry in dayData.entries) {
+          final dayCollection = Firestore.instance
+              .collection('Modified_TimeTable/$docId/${entry.key}');
+
+          final existingDayDocs = await dayCollection.get();
+          for (var doc in existingDayDocs) {
+            await Firestore.instance
+                .document('Modified_TimeTable/$docId/${entry.key}/${doc.id}')
+                .delete();
+          }
           await dayCollection.add(entry.value);
         }
       }
