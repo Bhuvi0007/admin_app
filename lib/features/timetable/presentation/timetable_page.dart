@@ -242,10 +242,67 @@ class _TimetablePageState extends State<TimetablePage> {
 
   Future<void> _saveToFirestore() async {
     try {
+      final teachersCollection = Firestore.instance.collection('Teachers');
       final timetableCollection =
           Firestore.instance.collection('Original_TimeTable');
       final modifiedCollection =
           Firestore.instance.collection('Modified_TimeTable');
+
+      // Create a map to store teacher assignments
+      Map<String, List<Map<String, dynamic>>> teacherAssignments = {};
+
+      // Go through timetable data to collect assignments
+      for (String day in _days) {
+        for (int row = 0; row < _timeSlots.length; row++) {
+          final int dayIndex = _days.indexOf(day);
+          final String course = timetableData[row][dayIndex];
+          final String teacher = teacherData[row][dayIndex];
+
+          if (teacher.isNotEmpty && course != "Free") {
+            if (!teacherAssignments.containsKey(teacher)) {
+              teacherAssignments[teacher] = [];
+            }
+
+            // Check if subject already exists in assignments
+            bool subjectExists = teacherAssignments[teacher]!.any(
+                (assignment) =>
+                    assignment['subject'] == course &&
+                    assignment['semester'] == widget.semesterId);
+
+            if (!subjectExists) {
+              // Add new assignment
+              teacherAssignments[teacher]!.add({
+                'subject': course,
+                'sections': [_currentSection],
+                'semester': widget.semesterId,
+              });
+            } else {
+              // Update existing assignment by adding section if not already present
+              var assignment = teacherAssignments[teacher]!.firstWhere(
+                  (assignment) =>
+                      assignment['subject'] == course &&
+                      assignment['semester'] == widget.semesterId);
+
+              if (!assignment['sections'].contains(_currentSection)) {
+                assignment['sections'].add(_currentSection);
+              }
+            }
+          }
+        }
+      }
+
+      // Update teacher documents in Firestore
+      final teacherDocs = await teachersCollection.get();
+      for (var doc in teacherDocs) {
+        final teacherData = doc.map;
+        final teacherName = teacherData['name'];
+
+        if (teacherAssignments.containsKey(teacherName)) {
+          await teachersCollection.document(doc.id).update({
+            'assignment': teacherAssignments[teacherName],
+          });
+        }
+      }
 
       // Check if document exists for this semester
       final existingOriginalDocs = await timetableCollection
