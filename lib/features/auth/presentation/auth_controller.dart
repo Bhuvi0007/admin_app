@@ -17,9 +17,9 @@ class AuthController extends ChangeNotifier {
 
     try {
       final teacherDocs = await Firestore.instance
-          .collection('Teachers')
-          .where('name', isEqualTo: username)
-          .where('password', isEqualTo: password)
+          .collection('admin')
+          .where('Username', isEqualTo: username)
+          .where('Password', isEqualTo: password)
           .get();
 
       if (teacherDocs.isEmpty) {

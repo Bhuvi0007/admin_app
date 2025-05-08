@@ -4,7 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/colors.dart';
 import '../../../core/models/teachers_model.dart';
 import 'add_teacher_dialog.dart';
-import 'package:firedart/firedart.dart';
 
 class TeacherManagement extends StatefulWidget {
   const TeacherManagement({super.key});
@@ -70,37 +69,20 @@ class _TeacherManagementState extends State<TeacherManagement> {
       context: context,
       builder: (context) {
         return AddTeacherDialog(
-          onTeacherAdded: (newTeacher) async {
-            try {
-              await Firestore.instance.collection('Teachers').add({
-                'name': newTeacher.name,
-                'password': newTeacher.phone, // Using phone as password
-              });
+          onTeacherAdded: (newTeacher) {
+            setState(() {
+              _teachers.add(newTeacher);
+              _filterTeachers();
+            });
+            _saveTeachersToPrefs();
 
-              setState(() {
-                _teachers.add(newTeacher);
-                _filterTeachers();
-              });
-              _saveTeachersToPrefs();
-
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Teacher added successfully to Firestore'),
-                    backgroundColor: Colors.green,
-                  ),
-                );
-              }
-            } catch (e) {
-              // Show error message
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Error adding teacher: $e'),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-              }
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Teacher added successfully'),
+                  backgroundColor: Colors.green,
+                ),
+              );
             }
           },
         );
