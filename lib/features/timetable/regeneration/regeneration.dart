@@ -18,6 +18,7 @@ class RegenerationService {
 
     // 2. Load Room Count
     final int numOfRooms = prefs.getInt('rooms_$semesterId') ?? 1;
+    final int numOfLabRooms = prefs.getInt('labRooms_$semesterId') ?? 1;
 
     // 3. Load Course List
     final String? coursesJson = prefs.getString('courses_$semesterId');
@@ -42,11 +43,23 @@ class RegenerationService {
           course.containsKey('code') &&
           course.containsKey('sessionsPerWeek') &&
           course['code'] is String &&
-          course['sessionsPerWeek'] is int) {
+          course['sessionsPerWeek'] is int &&
+          course['isLabCourse'] != true) {
         courseSessions[course['code']] = course['sessionsPerWeek'];
-      } else {
-        print(
-            "Warning: Skipping invalid course data format in courseList: $course");
+      } else if (course is Map) {
+        // print("Skipping lab or invalid course in courseSessions: $course");
+      }
+    }
+    final List<String> labCourseCodes = [];
+    final Map<String, int> labCourseSessions = {};
+
+    for (final course in courseList) {
+      if (course is Map &&
+          course['isLabCourse'] == true &&
+          course['code'] is String &&
+          course['sessionsPerWeek'] is int) {
+        labCourseCodes.add(course['code']);
+        labCourseSessions[course['code']] = course['sessionsPerWeek'];
       }
     }
 
@@ -176,8 +189,11 @@ class RegenerationService {
     final response = await TimetableApiService.generateTimetable(
       sections: sections,
       numOfRooms: numOfRooms,
+      numOfLabRooms: numOfLabRooms,
       courseSessions: courseSessions,
-      sectionCourseTeacher: sectionCourseTeacher, // Pass the map with names
+      sectionCourseTeacher: sectionCourseTeacher,
+      labCourseCodes: labCourseCodes,
+      labCourseSessions: labCourseSessions,
     );
 
     // 9. Handle API Response

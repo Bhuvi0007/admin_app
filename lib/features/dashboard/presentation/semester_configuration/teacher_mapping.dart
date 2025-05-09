@@ -110,9 +110,12 @@ class _TeacherMappingState extends State<TeacherMapping> {
         }).toList());
       });
     }
-  }
+  } // Helper method to show error dialog if needed
 
-  bool _areAllMappingsComplete() {
+  void _generateTimetable() async {
+    // Check for incomplete mappings
+    String? errorMessage;
+
     for (final section in _sections) {
       for (final course in _courses) {
         final mapping = _mappings.firstWhere(
@@ -124,37 +127,56 @@ class _TeacherMappingState extends State<TeacherMapping> {
             teacherId: -1,
           ),
         );
-        final teacherExists =
-            _teachers.any((teacher) => teacher.id == mapping.teacherId);
+
+        if (mapping.teacherId == -1) {
+          errorMessage =
+              "Please assign a teacher for '${course.name}' in $section";
+          break;
+        }
+
+        final teacherExists = _teachers.any((t) => t.id == mapping.teacherId);
         if (!teacherExists) {
-          return false;
+          errorMessage =
+              "Invalid teacher assignment for '${course.name}' in $section";
+          break;
         }
       }
+      if (errorMessage != null) break;
     }
-    return true;
-  }
 
-  void _generateTimetable() async {
-    if (!_areAllMappingsComplete()) {
+    if (errorMessage != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text(
-              'Please complete all teacher mappings before generating timetable'),
+          content: Text(errorMessage),
           backgroundColor: Colors.red.shade600,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          duration: const Duration(seconds: 4),
         ),
       );
       return;
     }
 
     final prefs = await SharedPreferences.getInstance();
-    // final int sectionCount = _sections.length;
     final int numOfRooms = prefs.getInt('rooms_${widget.semesterId}') ?? 1;
+    final int numOfLabRooms =
+        prefs.getInt('labRooms_${widget.semesterId}') ?? 1;
 
+    // ✅ Only include non-lab courses
     final courseSessions = {
-      for (final course in _courses) course.code: course.sessionsPerWeek,
+      for (final course in _courses)
+        if (!course.isLabCourse) course.code: course.sessionsPerWeek,
     };
+
+    final labCourseCodes = <String>[];
+    final labCourseSessions = <String, int>{};
+
+    for (final course in _courses) {
+      if (course.isLabCourse) {
+        labCourseCodes.add(course.code);
+        labCourseSessions[course.code] = course.sessionsPerWeek;
+      }
+    }
 
     final sectionCourseTeacher = <String, Map<String, String?>>{};
     for (final section in _sections) {
@@ -164,16 +186,22 @@ class _TeacherMappingState extends State<TeacherMapping> {
         final course = _courses.firstWhere(
           (c) => c.id == mapping.courseId,
           orElse: () {
-        throw Exception(
-                'Course with ID ${mapping.courseId} not found in _courses');
+            print("Course with id ${mapping.courseId} not found");
+            return Course(
+              id: -1,
+              code: 'Unknown',
+              name: 'Unknown',
+              sessionsPerWeek: 0,
+              isLabCourse: false,
+            );
           },
         );
 
         final teacher = _teachers.firstWhere(
           (t) => t.id == mapping.teacherId,
           orElse: () {
-            throw Exception(
-                'Teacher with ID ${mapping.teacherId} not found in _teachers');
+            print("Teacher with id ${mapping.teacherId} not found");
+            return Teacher(id: -1, name: 'Unknown');
           },
         );
 
@@ -182,32 +210,44 @@ class _TeacherMappingState extends State<TeacherMapping> {
       mappingMap['None'] = null;
       sectionCourseTeacher[section] = mappingMap;
     }
+
     print(jsonEncode({
       'sections': _sections,
       'num_of_rooms': numOfRooms,
+      'numOfLabRooms': numOfLabRooms,
       'course_sessions_per_week': courseSessions,
       'section_course_teacher': sectionCourseTeacher,
+      'lab_course_codes': labCourseCodes,
+      'lab_course_sessions': labCourseSessions,
     }));
 
     try {
       final response = await TimetableApiService.generateTimetable(
         sections: _sections,
         numOfRooms: numOfRooms,
-        courseSessions: courseSessions,
+        numOfLabRooms: numOfLabRooms,
+        courseSessions: courseSessions, // ✅ only normal courses here
         sectionCourseTeacher: sectionCourseTeacher,
-      );
-      // print("object");
-      // print(response);
-      if (response['status'] == 'success') {
+        labCourseCodes: labCourseCodes,
+        labCourseSessions: labCourseSessions,
+      );      if (response['status'] == 'success') {
         final selectedSection = _sections[_selectedTabIndex];
-        widget.onGenerate(
-            selectedSection, _sections.length, response['timetable']);
-        print('Timetable generated successfully: ${response['timetable']}');
+        final timetableData = response['timetable'];
+        print('Timetable response structure:');
+        print(const JsonEncoder.withIndent('  ').convert(timetableData));
+        
+        if (timetableData != null) {
+          widget.onGenerate(
+              selectedSection, _sections.length, timetableData as Map<String, dynamic>);
+          print('Timetable generated successfully!');
+        } else {
+          print('Timetable data is null in the response');
+        }
       } else {
         print('Timetable generation failed: ${response['message']}');
       }
     } catch (e) {
-      print(' Error calling timetable API: $e');
+      print('Error calling timetable API: $e');
     }
   }
 
@@ -363,36 +403,12 @@ class _TeacherMappingState extends State<TeacherMapping> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               ElevatedButton.icon(
-                onPressed: () {
-                  if (_areAllMappingsComplete()) {
-                    _generateTimetable();
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: const Text(
-                            'Complete all mappings to generate timetable'),
-                        backgroundColor: Colors.orange.shade600,
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
-                      ),
-                    );
-                  }
-                },
-                icon: Icon(Icons.schedule,
-                    size: 20,
-                    color: _areAllMappingsComplete()
-                        ? Colors.white
-                        : Colors.grey.shade400),
-                label: Text('Generate Timetable',
-                    style: TextStyle(
-                        color: _areAllMappingsComplete()
-                            ? Colors.white
-                            : Colors.grey.shade400)),
+                onPressed: _generateTimetable,
+                icon: const Icon(Icons.schedule, size: 20, color: Colors.white),
+                label: const Text('Generate Timetable',
+                    style: TextStyle(color: Colors.white)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _areAllMappingsComplete()
-                      ? AppColors.secondary
-                      : Colors.grey.shade300,
+                  backgroundColor: AppColors.secondary,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                   shape: RoundedRectangleBorder(

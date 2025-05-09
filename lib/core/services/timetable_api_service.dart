@@ -7,26 +7,30 @@ class TimetableApiService {
   static Future<Map<String, dynamic>> generateTimetable({
     required List<String> sections,
     required int numOfRooms,
+     required int numOfLabRooms,
     required Map<String, int> courseSessions,
     required Map<String, Map<String, String?>> sectionCourseTeacher,
+    required List<String> labCourseCodes,
+    required Map<String, int> labCourseSessions,
   }) async {
     final url = Uri.parse("$baseUrl/generate-timetable");
 
     final body = jsonEncode({
-      "sections": sections,
-      "num_of_rooms": numOfRooms,
-      "course_sessions_per_week": courseSessions,
-      "section_course_teacher": sectionCourseTeacher,
-    });
+  "sections": sections,
+  "num_of_classrooms": numOfRooms,
+  "num_of_labrooms": numOfLabRooms,
+  "course_req": courseSessions,
+  "section_course_teacher": sectionCourseTeacher,
+  "all_lab_course_names": labCourseCodes,
+  "lab_course_sessions_needed": labCourseSessions,
+});
+
 
     final response = await http.post(
       url,
       headers: {"Content-Type": "application/json"},
       body: body,
     );
-
-    // print('📥 Response status: ${response.statusCode}');
-    // print('📥 Raw response body: ${response.body}');
 
     if (response.statusCode == 200) {
       try {

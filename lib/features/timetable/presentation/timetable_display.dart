@@ -1,18 +1,7 @@
 import 'package:flutter/material.dart';
 
 class TimetableDisplay extends StatelessWidget {
-  final String section;
-  final List<List<String>> timetableData;
-  final List<List<String>> teacherData;
-
-  TimetableDisplay({
-    super.key,
-    required this.section,
-    required this.timetableData,
-    required this.teacherData,
-  });
-
-  final List<String> days = [
+  static const List<String> _defaultDays = [
     "Monday",
     "Tuesday",
     "Wednesday",
@@ -21,7 +10,7 @@ class TimetableDisplay extends StatelessWidget {
     "Saturday",
   ];
 
-  final List<String> times = [
+  static const List<String> _defaultTimes = [
     "8:30-9:30",
     "9:30-10:30",
     "11:00-12:00",
@@ -30,33 +19,34 @@ class TimetableDisplay extends StatelessWidget {
     "3:00-4:00",
   ];
 
+  final String section;
+  final List<List<String>> timetableData;
+  final List<List<String>> teacherData;
+  final List<String> days;
+  final List<String> times;
+
+  const TimetableDisplay({
+    super.key,
+    required this.section,
+    required this.timetableData,
+    required this.teacherData,
+    List<String>? days,
+    List<String>? times,
+  })  : days = days ?? _defaultDays,
+        times = times ?? _defaultTimes;
+
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 16.0),
-          child: Text(
-            'Semester 3 - $section Timetable',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
-          ),
-        ),
         Expanded(
-          child: Card(
-            elevation: 1,
-            margin: EdgeInsets.zero,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(2),
-              side: BorderSide(color: Colors.grey[300]!),
-            ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.vertical,
-              child: _buildTimetableGrid(),
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                _buildHeader(),
+                ..._buildTimeSlots(),
+              ],
             ),
           ),
         ),
@@ -64,42 +54,89 @@ class TimetableDisplay extends StatelessWidget {
     );
   }
 
-  Widget _buildTimetableGrid() {
-    return Table(
-      border: TableBorder.all(
-        color: Colors.grey[300]!,
-        width: 1,
+  Widget _buildHeader() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.grey[200],
+        border: Border.all(color: Colors.grey[300]!),
       ),
-      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-      columnWidths: {
-        0: const FixedColumnWidth(110),
-        for (int i = 0; i < days.length; i++) i + 1: const FlexColumnWidth(1.2),
-      },
-      children: [
-        TableRow(
-          decoration: BoxDecoration(
-            color: Colors.grey[200],
+      child: Row(
+        children: [
+          SizedBox(
+            width: 110,
+            child: _buildHeaderCell('Time Slot'),
           ),
-          children: [
-            _buildHeaderCell('Time Slot'),
-            for (String day in days) _buildHeaderCell(day),
-          ],
-        ),
-        for (int i = 0; i < times.length; i++)
-          TableRow(
+          ...days.map((day) => Expanded(child: _buildHeaderCell(day))),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildTimeSlots() {
+    List<Widget> slots = [];
+
+    for (int i = 0; i < times.length; i++) {
+      slots.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildTimeCell(i),
-              for (int j = 0; j < days.length; j++) _buildSafeClassCell(i, j),
+              SizedBox(
+                width: 110,
+                child: _buildTimeCell(times[i]),
+              ),
+              ..._buildDayCellsForRow(i),
             ],
           ),
-      ],
-    );
+        ),
+      );
+    }
+
+    return slots;
+  }
+
+  List<Widget> _buildDayCellsForRow(int i) {
+    List<Widget> cells = [];
+    int j = 0;
+
+    while (j < days.length) {
+      if (i >= timetableData.length || j >= timetableData[i].length) {
+        cells.add(Expanded(child: _buildEmptyCell()));
+        j++;
+        continue;
+      }
+
+      String course = timetableData[i][j];
+      bool isLab = _isLabCourse(course);
+
+      // If lab and next column exists, span two day-columns
+      if (isLab && j + 1 < days.length) {
+        cells.add(
+          Expanded(
+            flex: 2,
+            child: _buildContentCell(i, j, isLab, spanTwoCols: true),
+          ),
+        );
+        j += 2;
+      } else {
+        cells.add(
+          Expanded(
+            child: _buildContentCell(i, j, isLab),
+          ),
+        );
+        j++;
+      }
+    }
+
+    return cells;
   }
 
   Widget _buildHeaderCell(String text) {
     return Container(
       padding: const EdgeInsets.all(12),
-      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey[300]!),
+      ),
       child: Text(
         text,
         style: const TextStyle(
@@ -107,82 +144,113 @@ class TimetableDisplay extends StatelessWidget {
           fontSize: 14,
           color: Colors.black87,
         ),
+        textAlign: TextAlign.center,
       ),
     );
   }
 
-  Widget _buildTimeCell(int index) {
+  Widget _buildTimeCell(String time) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-      color: Colors.grey[100],
-      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.grey[100],
+        border: Border.all(color: Colors.grey[300]!),
+      ),
       child: Text(
-        _getTimeSlot(index),
+        time,
         style: const TextStyle(
           fontWeight: FontWeight.w500,
           fontSize: 14,
           color: Colors.black87,
         ),
+        textAlign: TextAlign.center,
       ),
     );
   }
 
-  Widget _buildSafeClassCell(int i, int j) {
-    String course = '';
+  Widget _buildContentCell(int i, int j, bool isLab,
+      {bool spanTwoCols = false}) {
+    String course = timetableData[i][j];
     String teacher = '';
 
-    if (i < timetableData.length && j < timetableData[i].length) {
-      course = timetableData[i][j];
-    }
     if (i < teacherData.length && j < teacherData[i].length) {
       teacher = teacherData[i][j];
     }
 
-    return _buildClassCell(course, teacher);
-  }
-
-  String _getTimeSlot(int index) {
-    if (index >= 0 && index < times.length) {
-      return times[index];
+    if (course.trim().isEmpty) {
+      return _buildEmptyCell();
     }
-    return '';
-  }
-
-  Widget _buildClassCell(String course, String teacher) {
-    final isEmpty = course.trim().isEmpty;
 
     return Container(
-      padding: const EdgeInsets.all(12),
-      color: Colors.white,
-      height: 70,
-      alignment: Alignment.center,
-      child: isEmpty
-          ? const SizedBox.shrink()
-          : Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  course,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                    color: Colors.black87,
-                  ),
-                ),
-                if (teacher.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4.0),
-                    child: Text(
-                      teacher,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[700],
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-              ],
+      height: isLab ? 80 : 80,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(
+          color: isLab ? Colors.blue[200]! : Colors.grey[300]!,
+          width: isLab ? 1.5 : 1,
+        ),
+        gradient: isLab
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.blue[50]!, Colors.blue[100]!],
+              )
+            : null,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            course,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: isLab ? 13 : 14,
+              color: isLab ? Colors.blue[900] : Colors.black87,
             ),
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (isLab)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2.0),
+              child: Text(
+                '2 Hour Lab',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.blue[700],
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ),
+          if (teacher.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2.0),
+              child: Text(
+                teacher,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: isLab ? Colors.blue[800] : Colors.grey[700],
+                ),
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                maxLines: 2,
+              ),
+            ),
+        ],
+      ),
     );
+  }
+
+  Widget _buildEmptyCell() {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey[300]!),
+      ),
+    );
+  }
+
+  bool _isLabCourse(String course) {
+    return course.toLowerCase().contains('lab');
   }
 }
