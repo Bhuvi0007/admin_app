@@ -248,6 +248,59 @@ class _TimetablePageState extends State<TimetablePage> {
       final modifiedCollection =
           Firestore.instance.collection('Modified_TimeTable');
 
+      // Delete all existing documents in both collections
+      final existingOriginalDocs = await timetableCollection
+          .where('semester', isEqualTo: widget.semesterId)
+          .get();
+      final existingModifiedDocs = await modifiedCollection
+          .where('semester', isEqualTo: widget.semesterId)
+          .get();
+
+      // Delete all existing documents first
+      for (var doc in existingOriginalDocs) {
+        // Get all subcollections
+        final dayCollections = [
+          'monday',
+          'tuesday',
+          'wednesday',
+          'thursday',
+          'friday',
+          'saturday'
+        ];
+        for (var day in dayCollections) {
+          final subCollection = Firestore.instance
+              .collection('Original_TimeTable/${doc.id}/$day');
+          final subDocs = await subCollection.get();
+          // Delete all documents in subcollection
+          for (var subDoc in subDocs) {
+            await subDoc.reference.delete();
+          }
+        }
+        // Delete main document
+        await timetableCollection.document(doc.id).delete();
+      }
+
+      // Do the same for modified collection
+      for (var doc in existingModifiedDocs) {
+        final dayCollections = [
+          'monday',
+          'tuesday',
+          'wednesday',
+          'thursday',
+          'friday',
+          'saturday'
+        ];
+        for (var day in dayCollections) {
+          final subCollection = Firestore.instance
+              .collection('Modified_TimeTable/${doc.id}/$day');
+          final subDocs = await subCollection.get();
+          for (var subDoc in subDocs) {
+            await subDoc.reference.delete();
+          }
+        }
+        await modifiedCollection.document(doc.id).delete();
+      }
+
       // Create a map to store teacher assignments
       Map<String, List<Map<String, dynamic>>> teacherAssignments = {};
 
@@ -318,21 +371,6 @@ class _TimetablePageState extends State<TimetablePage> {
         }
       }
 
-      // Check if document exists for this semester
-      final existingOriginalDocs = await timetableCollection
-          .where('semester', isEqualTo: widget.semesterId)
-          .get();
-      final existingModifiedDocs = await modifiedCollection
-          .where('semester', isEqualTo: widget.semesterId)
-          .get();
-
-      // Create the document structure
-      Map<String, dynamic> firestoreData = {
-        'department': 'Computer Science',
-        'semester': widget.semesterId,
-        'section': widget.selectedSection,
-      };
-
       // Create subcollections for each day
       Map<String, Map<String, Map<String, String>>> dayData = {};
       for (String day in _days) {
@@ -348,61 +386,125 @@ class _TimetablePageState extends State<TimetablePage> {
         dayData[day.toLowerCase()] = timeSlotData;
       }
 
-      // Save to Original_TimeTable
-      if (existingOriginalDocs.isEmpty) {
-        final docRef = await timetableCollection.add(firestoreData);
-        for (var entry in dayData.entries) {
-          final dayCollection = Firestore.instance
-              .collection('Original_TimeTable/${docRef.id}/${entry.key}');
-          await dayCollection.add(entry.value);
-        }
-      } else {
-        final docId = existingOriginalDocs.first.id;
-        await Firestore.instance
-            .document('Original_TimeTable/$docId')
-            .update(firestoreData);
+      for (int i = 0; i < widget.numberOfSections; i++) {
+        String section = 'Section ${String.fromCharCode(65 + i)}';
+        _populateData(section); // Switch to this section's data
 
-        for (var entry in dayData.entries) {
-          final dayCollection = Firestore.instance
-              .collection('Original_TimeTable/$docId/${entry.key}');
+        // Create document structure for this section
+        Map<String, dynamic> sectionData = {
+          'department': 'Computer Science',
+          'semester': widget.semesterId,
+          'section': section,
+        };
 
-          final existingDayDocs = await dayCollection.get();
-          for (var doc in existingDayDocs) {
-            await Firestore.instance
-                .document('Original_TimeTable/$docId/${entry.key}/${doc.id}')
-                .delete();
+        // Save to Original_TimeTable
+        final originalDoc = await timetableCollection
+            .where('semester', isEqualTo: widget.semesterId)
+            .where('section', isEqualTo: section)
+            .get();
+
+        if (originalDoc.isEmpty) {
+          // Create new document for this section
+          final docRef = await timetableCollection.add(sectionData);
+
+          // Add subcollections for each day
+          for (String day in _days) {
+            final dayCollection = Firestore.instance.collection(
+                'Original_TimeTable/${docRef.id}/${day.toLowerCase()}');
+
+            Map<String, Map<String, String>> timeSlots = {};
+            for (int row = 0; row < _timeSlots.length; row++) {
+              final dayIndex = _days.indexOf(day);
+              timeSlots[_timeSlots[row]] = {
+                'course': timetableData[row][dayIndex],
+                'teacher': teacherData[row][dayIndex],
+              };
+            }
+            await dayCollection.add(timeSlots);
           }
-          await dayCollection.add(entry.value);
+        } else {
+          // Update existing document
+          final docId = originalDoc.first.id;
+          await Firestore.instance
+              .document('Original_TimeTable/$docId')
+              .update(sectionData);
+
+          // Update subcollections
+          for (String day in _days) {
+            final dayCollection = Firestore.instance
+                .collection('Original_TimeTable/$docId/${day.toLowerCase()}');
+
+            // Delete existing documents
+            final existingDocs = await dayCollection.get();
+            for (var doc in existingDocs) {
+              await doc.reference.delete();
+            }
+
+            // Add new data
+            Map<String, Map<String, String>> timeSlots = {};
+            for (int row = 0; row < _timeSlots.length; row++) {
+              final dayIndex = _days.indexOf(day);
+              timeSlots[_timeSlots[row]] = {
+                'course': timetableData[row][dayIndex],
+                'teacher': teacherData[row][dayIndex],
+              };
+            }
+            await dayCollection.add(timeSlots);
+          }
+        }
+
+        // Do the same for Modified_TimeTable
+        final modifiedDoc = await modifiedCollection
+            .where('semester', isEqualTo: widget.semesterId)
+            .where('section', isEqualTo: section)
+            .get();
+
+        if (modifiedDoc.isEmpty) {
+          final docRef = await modifiedCollection.add(sectionData);
+          for (String day in _days) {
+            final dayCollection = Firestore.instance.collection(
+                'Modified_TimeTable/${docRef.id}/${day.toLowerCase()}');
+
+            Map<String, Map<String, String>> timeSlots = {};
+            for (int row = 0; row < _timeSlots.length; row++) {
+              final dayIndex = _days.indexOf(day);
+              timeSlots[_timeSlots[row]] = {
+                'course': timetableData[row][dayIndex],
+                'teacher': teacherData[row][dayIndex],
+              };
+            }
+            await dayCollection.add(timeSlots);
+          }
+        } else {
+          final docId = modifiedDoc.first.id;
+          await Firestore.instance
+              .document('Modified_TimeTable/$docId')
+              .update(sectionData);
+
+          for (String day in _days) {
+            final dayCollection = Firestore.instance
+                .collection('Modified_TimeTable/$docId/${day.toLowerCase()}');
+
+            final existingDocs = await dayCollection.get();
+            for (var doc in existingDocs) {
+              await doc.reference.delete();
+            }
+
+            Map<String, Map<String, String>> timeSlots = {};
+            for (int row = 0; row < _timeSlots.length; row++) {
+              final dayIndex = _days.indexOf(day);
+              timeSlots[_timeSlots[row]] = {
+                'course': timetableData[row][dayIndex],
+                'teacher': teacherData[row][dayIndex],
+              };
+            }
+            await dayCollection.add(timeSlots);
+          }
         }
       }
 
-      // Save to Modified_TimeTable
-      if (existingModifiedDocs.isEmpty) {
-        final docRef = await modifiedCollection.add(firestoreData);
-        for (var entry in dayData.entries) {
-          final dayCollection = Firestore.instance
-              .collection('Modified_TimeTable/${docRef.id}/${entry.key}');
-          await dayCollection.add(entry.value);
-        }
-      } else {
-        final docId = existingModifiedDocs.first.id;
-        await Firestore.instance
-            .document('Modified_TimeTable/$docId')
-            .update(firestoreData);
-
-        for (var entry in dayData.entries) {
-          final dayCollection = Firestore.instance
-              .collection('Modified_TimeTable/$docId/${entry.key}');
-
-          final existingDayDocs = await dayCollection.get();
-          for (var doc in existingDayDocs) {
-            await Firestore.instance
-                .document('Modified_TimeTable/$docId/${entry.key}/${doc.id}')
-                .delete();
-          }
-          await dayCollection.add(entry.value);
-        }
-      }
+      // Restore original section state
+      _populateData(previousSection);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
