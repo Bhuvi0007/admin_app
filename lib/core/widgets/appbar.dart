@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../constants/colors.dart';
 import '../constants/routes.dart';
 
+import 'reset_data_dialog.dart';
+
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   const CustomAppBar({super.key});
 
@@ -25,6 +27,45 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
         ],
       ),
       actions: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8.0),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () {
+                showDialog(
+                  context: context,
+                  builder: (context) => const ResetDataDialog(),
+                );
+              },
+              borderRadius: BorderRadius.circular(6),
+              hoverColor: const Color.fromARGB(255, 172, 190, 209),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.refresh,
+                      color: Color.fromARGB(255, 84, 84, 84),
+                      size: 20,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      "Reset Data",
+                      style: TextStyle(
+                          color: Color.fromARGB(255, 84, 84, 84), fontSize: 15),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 16),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0),
           child: Material(

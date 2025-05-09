@@ -161,8 +161,22 @@ class _TeacherMappingState extends State<TeacherMapping> {
       final mappingsInSection = _mappings.where((m) => m.section == section);
       final mappingMap = <String, String?>{};
       for (final mapping in mappingsInSection) {
-        final course = _courses.firstWhere((c) => c.id == mapping.courseId);
-        final teacher = _teachers.firstWhere((t) => t.id == mapping.teacherId);
+        final course = _courses.firstWhere(
+          (c) => c.id == mapping.courseId,
+          orElse: () {
+        throw Exception(
+                'Course with ID ${mapping.courseId} not found in _courses');
+          },
+        );
+
+        final teacher = _teachers.firstWhere(
+          (t) => t.id == mapping.teacherId,
+          orElse: () {
+            throw Exception(
+                'Teacher with ID ${mapping.teacherId} not found in _teachers');
+          },
+        );
+
         mappingMap[course.code] = teacher.name;
       }
       mappingMap['None'] = null;
@@ -188,6 +202,7 @@ class _TeacherMappingState extends State<TeacherMapping> {
         final selectedSection = _sections[_selectedTabIndex];
         widget.onGenerate(
             selectedSection, _sections.length, response['timetable']);
+        print('Timetable generated successfully: ${response['timetable']}');
       } else {
         print('Timetable generation failed: ${response['message']}');
       }
