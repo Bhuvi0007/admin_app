@@ -1,31 +1,41 @@
+import 'package:firedart/firestore/firestore.dart';
 import 'package:flutter/material.dart';
 
 class AuthController extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
+  bool _isAuthenticated = false;
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+  bool get isAuthenticated => _isAuthenticated;
 
   Future<void> login(String username, String password) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
-    // Simulate API call delay
-    await Future.delayed(const Duration(seconds: 1));
+    try {
+      final teacherDocs = await Firestore.instance
+          .collection('admin')
+          .where('Username', isEqualTo: username)
+          .where('Password', isEqualTo: password)
+          .get();
 
-    // Manual validation (replace with real logic later)
-    if (username.isEmpty || password.isEmpty) {
-      _errorMessage = 'Please enter both username and password';
-    } else if (username != "admin" || password != "admin123") {
-      _errorMessage = 'Invalid credentials';
-    } else {
-      _errorMessage = null;
+      if (teacherDocs.isEmpty) {
+        _errorMessage = 'Invalid username or password';
+        _isAuthenticated = false;
+      } else {
+        _errorMessage = null;
+        _isAuthenticated = true;
+      }
+    } catch (e) {
+      _errorMessage = 'An error occurred. Please try again.';
+      _isAuthenticated = false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
-
-    _isLoading = false;
-    notifyListeners();
   }
 
   void clearError() {

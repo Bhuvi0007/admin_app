@@ -75,6 +75,15 @@ class _TeacherManagementState extends State<TeacherManagement> {
               _filterTeachers();
             });
             _saveTeachersToPrefs();
+
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Teacher added successfully'),
+                  backgroundColor: Colors.green,
+                ),
+              );
+            }
           },
         );
       },
