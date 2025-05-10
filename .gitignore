@@ -1,3 +1,8 @@
+# Platform-specific folders
+/android/
+/ios/
+/web/
+
 # Flutter/Dart specific
 .dart_tool/
 .flutter-plugins
