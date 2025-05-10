@@ -146,10 +146,40 @@ class _TimetablePageState extends State<TimetablePage> {
   Future<void> _printTimetable() async {
     final pdf = pw.Document();
 
+    // Store current section to restore later
+    String currentSection = _currentSection;
+
     for (int i = 0; i < widget.numberOfSections; i++) {
       final sectionName = 'Section ${String.fromCharCode(65 + i)}';
+
+      // Load the specific section's data
       _populateData(sectionName);
 
+      // Create timetable data for this specific section
+      List<List<String>> sectionTimetableData = List.generate(
+          _timeSlots.length, (_) => List.generate(_days.length, (_) => ""));
+      List<List<String>> sectionTeacherData = List.generate(
+          _timeSlots.length, (_) => List.generate(_days.length, (_) => ""));
+
+      // Populate section-specific data
+      final timetable = widget.timetable.timetable;
+      for (int col = 0; col < _days.length; col++) {
+        for (int row = 0; row < _timeSlots.length; row++) {
+          final day = _days[col];
+          final time = _timeSlots[row];
+          final slot = timetable[sectionName]?[day]?[time];
+
+          if (slot != null) {
+            final course = slot.course.trim();
+            final teacher = slot.teacher.trim();
+            sectionTimetableData[row][col] = course == "None" ? "Free" : course;
+            sectionTeacherData[row][col] = teacher;
+          } else {
+            sectionTimetableData[row][col] = "Free";
+            sectionTeacherData[row][col] = "";
+          }
+        }
+      }
       pdf.addPage(
         pw.Page(
           pageFormat: PdfPageFormat.a4.landscape,
@@ -198,7 +228,7 @@ class _TimetablePageState extends State<TimetablePage> {
                             )),
                       ],
                     ),
-                    // Data rows
+                    // Data rows using section-specific data
                     for (int row = 0; row < _timeSlots.length; row++)
                       pw.TableRow(
                         children: [
@@ -209,8 +239,8 @@ class _TimetablePageState extends State<TimetablePage> {
                                     style: const pw.TextStyle(fontSize: 10))),
                           ),
                           ...List.generate(_days.length, (col) {
-                            final course = timetableData[row][col];
-                            final teacher = teacherData[row][col];
+                            final course = sectionTimetableData[row][col];
+                            final teacher = sectionTeacherData[row][col];
                             return pw.Padding(
                               padding: const pw.EdgeInsets.all(6),
                               child: pw.Center(
@@ -233,7 +263,90 @@ class _TimetablePageState extends State<TimetablePage> {
           ),
         ),
       );
+      pw.Page(
+        pageFormat: PdfPageFormat.a4.landscape,
+        build: (pw.Context context) => pw.Padding(
+          padding: const pw.EdgeInsets.all(24),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                'Semester ${widget.semesterId} - $sectionName Timetable',
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.SizedBox(height: 16),
+              pw.Table(
+                border:
+                    pw.TableBorder.all(color: PdfColors.grey600, width: 0.5),
+                columnWidths: {
+                  0: const pw.FixedColumnWidth(80),
+                  for (int i = 1; i <= _days.length; i++)
+                    i: const pw.FlexColumnWidth(),
+                },
+                defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
+                children: [
+                  // Header row
+                  pw.TableRow(
+                    decoration:
+                        const pw.BoxDecoration(color: PdfColors.grey300),
+                    children: [
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.all(6),
+                        child: pw.Center(
+                            child: pw.Text('Time Slot',
+                                style: pw.TextStyle(
+                                    fontWeight: pw.FontWeight.bold))),
+                      ),
+                      ..._days.map((day) => pw.Padding(
+                            padding: const pw.EdgeInsets.all(6),
+                            child: pw.Center(
+                                child: pw.Text(day,
+                                    style: pw.TextStyle(
+                                        fontWeight: pw.FontWeight.bold))),
+                          )),
+                    ],
+                  ),
+                  // Data rows
+                  for (int row = 0; row < _timeSlots.length; row++)
+                    pw.TableRow(
+                      children: [
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.all(6),
+                          child: pw.Center(
+                              child: pw.Text(_timeSlots[row],
+                                  style: const pw.TextStyle(fontSize: 10))),
+                        ),
+                        ...List.generate(_days.length, (col) {
+                          final course = timetableData[row][col];
+                          final teacher = teacherData[row][col];
+                          return pw.Padding(
+                            padding: const pw.EdgeInsets.all(6),
+                            child: pw.Center(
+                              child: pw.Text(
+                                teacher.isNotEmpty
+                                    ? '$course\n$teacher'
+                                    : course,
+                                style: const pw.TextStyle(fontSize: 9),
+                                textAlign: pw.TextAlign.center,
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
     }
+
+    // Restore original section state
+    _populateData(currentSection);
 
     await Printing.layoutPdf(
       onLayout: (PdfPageFormat format) async => pdf.save(),
